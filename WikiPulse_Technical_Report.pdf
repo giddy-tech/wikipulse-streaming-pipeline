@@ -1,0 +1,217 @@
+# WikiPulse: Real-Time Intelligence from Global Knowledge Edits
+
+## Technical Report
+
+### 1. Introduction
+
+WikiPulse is a real-time data engineering solution designed to capture and analyze live Wikipedia edit events from Wikimedia EventStreams. The objective of the system is to provide early insights into emerging global events by monitoring continuous edit activity across Wikipedia pages. Since Wikipedia is often updated before traditional news outlets publish stories, edit activity can serve as an early indicator of breaking news, political developments, sports outcomes, and cultural trends.
+
+The solution implements a streaming data pipeline that ingests, processes, stores, and analyzes Wikipedia edit events in near real time.
+
+---
+
+### 2. System Architecture
+
+The architecture consists of five major components:
+
+1. Wikimedia EventStreams (Data Source)
+2. Python Producer (Ingestion Layer)
+3. Stream Processing Service
+4. MongoDB Atlas (Storage Layer)
+5. Analytics Layer
+
+Data flows from Wikimedia EventStreams into a Python-based ingestion service. The stream processing layer validates, cleans, and structures incoming events before storing them in MongoDB Atlas. Analytical queries are then executed on the stored data to generate insights.
+
+**Data Flow:**
+
+Wikimedia EventStreams → Python Producer → Stream Processing → MongoDB Atlas → Analytics
+
+---
+
+### 3. Design Decisions
+
+#### Event-Based Data Model
+
+An event-based schema was selected instead of grouping edits by page. Each Wikipedia edit is stored as an independent document containing:
+
+* Event ID
+* Page Title
+* User
+* Bot Status
+* Timestamp
+* Event Type
+
+Example document:
+
+```json
+{
+  "event_id": 123456,
+  "title": "Lionel Messi",
+  "user": "Editor123",
+  "bot": false,
+  "timestamp": 1749000000,
+  "type": "edit"
+}
+```
+
+This approach was chosen because it:
+
+* Supports high write throughput
+* Preserves historical edit records
+* Simplifies real-time processing
+* Allows flexible schema evolution
+* Enables efficient aggregation queries
+
+---
+
+### 4. Stream Processing Implementation
+
+The processing layer performs several operations on incoming events:
+
+#### Data Validation
+
+Each event is checked before processing. Events without valid identifiers are discarded to maintain data quality.
+
+#### Schema Standardization
+
+Raw Wikimedia events are transformed into a consistent structure suitable for storage and analytics.
+
+#### Missing Field Handling
+
+The system uses default values when optional fields are absent, preventing processing failures.
+
+#### Deduplication
+
+A unique index was created on the `event_id` field. Duplicate events are automatically rejected by MongoDB, ensuring data integrity.
+
+#### Bot Filtering
+
+Bot information is captured using the Wikimedia event metadata. The solution supports optional filtering of automated edits if required.
+
+---
+
+### 5. MongoDB Data Model and Indexing Strategy
+
+MongoDB Atlas was selected as the storage platform because of its scalability, flexible document structure, and cloud availability.
+
+The following indexes were implemented:
+
+#### Timestamp Index
+
+```python
+collection.create_index("timestamp")
+```
+
+Purpose:
+
+* Supports time-based analysis
+* Improves performance of time window queries
+
+#### User Index
+
+```python
+collection.create_index("user")
+```
+
+Purpose:
+
+* Enables efficient user activity analysis
+
+#### Title Index
+
+```python
+collection.create_index("title")
+```
+
+Purpose:
+
+* Supports page-level analytics
+* Enables trending page detection
+
+#### Unique Event ID Index
+
+```python
+collection.create_index("event_id", unique=True)
+```
+
+Purpose:
+
+* Prevents duplicate event storage
+* Supports deduplication requirements
+
+---
+
+### 6. Analytical Queries
+
+The following analytical queries were implemented.
+
+#### Top Edited Pages
+
+This query identifies the most frequently edited Wikipedia pages within the dataset.
+
+Sample Result:
+
+* Category:中华人民共和国法院裁判文书案号重定向 – 12 edits
+* Category:2023年 – 11 edits
+* Category:中华人民共和国公有领域 – 10 edits
+
+#### Most Active Users
+
+This query identifies users with the highest edit activity.
+
+Sample Result:
+
+* SuperGrey-bot – 136 edits
+* DPLA bot – 55 edits
+* Fab5669 – 20 edits
+
+#### Bot vs Human Activity Ratio
+
+This query compares automated editing activity with human editing activity.
+
+Sample Result:
+
+* Human Edits: 263
+* Bot Edits: 298
+
+The results indicate that bot-generated edits accounted for a significant portion of total activity within the collected sample.
+
+---
+
+### 7. Challenges Encountered
+
+Several challenges were encountered during implementation.
+
+#### MongoDB Local Deployment Issues
+
+The local MongoDB installation experienced compatibility and service startup issues. To ensure project completion and maintain reliability, MongoDB Atlas was adopted as the primary storage solution.
+
+#### Unicode Character Handling
+
+Wikipedia page titles frequently contain international characters. Windows console encoding limitations generated Unicode display errors. This issue was resolved by configuring UTF-8 output within Python.
+
+#### Duplicate Event Management
+
+Some incoming records contained missing identifiers, preventing the creation of a unique index. Data cleaning was performed and invalid records were removed before enabling the unique event ID constraint.
+
+---
+
+### 8. Scalability Considerations
+
+The system was designed with scalability in mind.
+
+* Wikimedia EventStreams supports continuous real-time event generation.
+* MongoDB Atlas provides managed cloud storage with horizontal scalability.
+* Indexes improve query performance as data volume grows.
+* Event-based storage enables independent processing of incoming records.
+* The architecture can be extended to incorporate a dedicated messaging layer such as Google Cloud Pub/Sub or Apache Kafka for higher throughput workloads.
+
+These design choices allow the system to accommodate increasing data velocity and larger datasets while maintaining performance.
+
+---
+
+### 9. Conclusion
+
+The WikiPulse project successfully demonstrates the implementation of a real-time streaming data pipeline for processing Wikipedia edit events. The solution ingests live data, performs validation and transformation, stores processed events in MongoDB Atlas, and generates analytical insights through aggregation queries.
+
+The architecture is modular, scalable, and capable of supporting future enhancements such as distributed messaging systems, real-time dashboards, and advanced event intelligence applications.
